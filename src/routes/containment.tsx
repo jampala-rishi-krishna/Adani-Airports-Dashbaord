@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -15,10 +15,8 @@ import {
   YAxis,
 } from "recharts";
 import {
-  AlertCircle,
   HelpCircle,
   UserCheck,
-  ServerCrash,
   Brain,
   MessagesSquare,
 } from "lucide-react";
@@ -31,7 +29,9 @@ import {
   computeKpis,
   dailyRates,
   escalationReasonOverTime,
+  isContained,
   isCustomerRequested,
+  isDisconnected,
   isEscalated,
   isIntentNotRecognized,
   medianTurns,
@@ -42,11 +42,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/containment")({
   head: () => ({
     meta: [
-      { title: "Bot Containment & Escalation — Avio" },
+      { title: "Bot Containment and Agent Handover — Adani Airports" },
       {
         name: "description",
         content:
-          "Containment vs escalation rates, escalation reasons, and conversation turn count distribution.",
+          "Containment vs agent handover rates, agent handover reasons, and conversation turn count distribution.",
       },
     ],
   }),
@@ -102,7 +102,7 @@ function ReasonTile({
   note,
   tone,
 }: {
-  icon: typeof AlertCircle;
+  icon: typeof HelpCircle;
   title: string;
   count: number;
   pct: number;
@@ -127,7 +127,7 @@ function ReasonTile({
         {count.toLocaleString()} <span className="text-sm font-medium text-muted-foreground">calls</span>
       </div>
       <div className="text-xs text-muted-foreground">
-        {pct.toFixed(1)}% of escalations
+        {pct.toFixed(1)}% of agent handovers
       </div>
       {note && (
         <div className="mt-2 text-[11px] italic text-muted-foreground border-t border-border pt-2">
@@ -138,8 +138,11 @@ function ReasonTile({
   );
 }
 
+type TurnFilter = "all" | "resolved" | "escalated";
+
 function ContainmentPage() {
   const { filteredSessions, loading, range } = useDashboard();
+  const [turnFilter, setTurnFilter] = useState<TurnFilter>("all");
 
   const kpis = useMemo(() => computeKpis(filteredSessions), [filteredSessions]);
   const rates = useMemo(() => dailyRates(filteredSessions, range), [filteredSessions, range]);
@@ -159,8 +162,15 @@ function ContainmentPage() {
     () => filteredSessions.filter(isEscalated).length,
     [filteredSessions],
   );
-  const turns = useMemo(() => turnDistribution(filteredSessions), [filteredSessions]);
-  const median = useMemo(() => medianTurns(filteredSessions), [filteredSessions]);
+
+  const turnSessions = useMemo(() => {
+    if (turnFilter === "resolved") return filteredSessions.filter(isContained);
+    if (turnFilter === "escalated") return filteredSessions.filter(isEscalated);
+    return filteredSessions.filter((s) => isContained(s) || isEscalated(s));
+  }, [filteredSessions, turnFilter]);
+
+  const turns = useMemo(() => turnDistribution(turnSessions), [turnSessions]);
+  const median = useMemo(() => medianTurns(turnSessions), [turnSessions]);
 
   if (loading) return <PageSkeleton />;
   const hasData = filteredSessions.length > 0;
@@ -171,23 +181,23 @@ function ContainmentPage() {
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <ChartCard title="Containment Rate" subtitle="Calls handled by bot (handover ≠ True)">
+        <ChartCard title="Containment Rate" subtitle={`Of ${kpis.handledCalls.toLocaleString()} handled calls`}>
           <Gauge
             value={kpis.containmentRate}
             color="var(--adani-success)"
-            label={`${(kpis.totalCalls - escalatedCount).toLocaleString()} calls handled without human transfer`}
+            label={`${kpis.contained.toLocaleString()} of ${kpis.handledCalls.toLocaleString()} handled — bot resolved`}
           />
         </ChartCard>
-        <ChartCard title="Escalation Rate" subtitle="Calls transferred to human agent">
+        <ChartCard title="Agent Handover Rate" subtitle={`Of ${kpis.handledCalls.toLocaleString()} handled calls`}>
           <Gauge
             value={kpis.escalationRate}
             color="var(--adani-danger)"
-            label={`${escalatedCount.toLocaleString()} calls transferred to human agent`}
+            label={`${kpis.escalated.toLocaleString()} of ${kpis.handledCalls.toLocaleString()} handled — transferred to agent`}
           />
         </ChartCard>
       </section>
 
-      <ChartCard title="Containment vs Escalation Trend" subtitle="Daily %">
+      <ChartCard title="Containment vs Agent Handover Trend" subtitle="Daily %">
         {!hasData ? (
           <EmptyState />
         ) : (
@@ -199,7 +209,7 @@ function ContainmentPage() {
                 <YAxis stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} unit="%" />
                 <Tooltip content={<BrandTooltip />} />
                 <Line type="monotone" dataKey="containment" name="Containment %" stroke="var(--adani-success)" strokeWidth={2.25} dot={false} />
-                <Line type="monotone" dataKey="escalation" name="Escalation %" stroke="var(--adani-danger)" strokeWidth={2.25} dot={false} />
+                <Line type="monotone" dataKey="escalation" name="Agent Handover %" stroke="var(--adani-danger)" strokeWidth={2.25} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -208,7 +218,7 @@ function ContainmentPage() {
 
       <section>
         <div className="mb-3 flex items-center gap-2 text-sm font-display font-semibold text-adani-gray-dark">
-          <Brain className="h-4 w-4 text-adani-blue" /> Escalation Reason Analysis
+          <Brain className="h-4 w-4 text-adani-blue" /> Agent Handover Reason Analysis
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <ReasonTile
@@ -225,26 +235,10 @@ function ContainmentPage() {
             pct={safePct(customerCount)}
             tone="gold"
           />
-          <ReasonTile
-            icon={ServerCrash}
-            title="System Failure"
-            count={intentCount}
-            pct={safePct(intentCount)}
-            note="Mapped to Intent Not Recognized in current API."
-            tone="warning"
-          />
-          <ReasonTile
-            icon={AlertCircle}
-            title="Complex Query"
-            count={intentCount}
-            pct={safePct(intentCount)}
-            note="Mapped to Intent Not Recognized in current API."
-            tone="danger"
-          />
         </div>
       </section>
 
-      <ChartCard title="Escalation Reasons Over Time" subtitle="Daily breakdown">
+      <ChartCard title="Agent Handover Reasons Over Time" subtitle="Daily breakdown">
         {!hasData ? (
           <EmptyState />
         ) : (
@@ -292,6 +286,22 @@ function ContainmentPage() {
           subtitle="How many exchanges sessions take"
           className="lg:col-span-2"
         >
+          <div className="mb-3 flex gap-1">
+            {(["all", "resolved", "escalated"] as TurnFilter[]).map((f) => (
+              <button
+                key={f}
+                onClick={() => setTurnFilter(f)}
+                className={cn(
+                  "rounded px-2.5 py-1 text-xs font-medium capitalize transition-colors",
+                  turnFilter === f
+                    ? "bg-adani-blue text-white"
+                    : "bg-secondary text-muted-foreground hover:text-adani-gray-dark",
+                )}
+              >
+                {f === "all" ? "All" : f === "resolved" ? "Containment" : "Agent Handover"}
+              </button>
+            ))}
+          </div>
           {!hasData ? (
             <EmptyState />
           ) : (
@@ -302,7 +312,18 @@ function ContainmentPage() {
                   <XAxis dataKey="label" stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip content={<BrandTooltip />} />
-                  <Bar dataKey="calls" name="Calls" fill="var(--adani-blue-mid)" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="calls"
+                    name="Calls"
+                    fill={
+                      turnFilter === "escalated"
+                        ? "var(--adani-danger)"
+                        : turnFilter === "resolved"
+                          ? "var(--adani-success)"
+                          : "var(--adani-blue-mid)"
+                    }
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,4 +1,5 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import appCss from "../styles.css?url";
 import { DashboardProvider } from "@/context/DashboardContext";
@@ -34,14 +35,14 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Avio — Adani Airports Voicebot Analytics" },
+      { title: "Adani Airports Voicebot Analytics" },
       {
         name: "description",
         content:
-          "Enterprise analytics dashboard for Avio, the Adani Airports AI voicebot — call volume, containment, escalation, and compliance metrics.",
+          "Enterprise analytics dashboard for the Adani Airports AI voicebot — call volume, containment, escalation, and compliance metrics.",
       },
       { name: "author", content: "Adani Airports" },
-      { property: "og:title", content: "Avio — Adani Airports Voicebot Analytics" },
+      { property: "og:title", content: "Adani Airports Voicebot Analytics" },
       {
         property: "og:description",
         content:
@@ -51,6 +52,11 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      {
+        rel: "icon",
+        type: "image/svg+xml",
+        href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23003087'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23C8972A' font-family='sans-serif'%3E✈%3C/text%3E%3C/svg%3E",
+      },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
         rel: "preconnect",
@@ -83,6 +89,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
+  // Auth guard — redirect to login if no token found in localStorage
+  // "token" matches the key used in DashboardContext.tsx (localStorage.getItem("token"))
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      window.location.href = "/login";
+    }
+  }, []);
+
   return (
     <DashboardProvider>
       <div className="flex min-h-screen w-full bg-background">

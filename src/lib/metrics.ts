@@ -1,11 +1,13 @@
 import type { Session } from "./types";
 import { format, startOfDay, eachDayOfInterval } from "date-fns";
 
-export const isEscalated = (s: Session) =>
-  s.variables?.["@agent_handover"] === "True";
+export const isEscalated = (s: Session) => s.agent_handover === true;
 
 export const isContained = (s: Session) =>
-  s.variables?.["@agent_handover"] !== "True"; // includes "False" + missing
+  s.airport !== "Not Specified" && !s.agent_handover;
+
+export const isDisconnected = (s: Session) =>
+  s.airport === "Not Specified" && !s.agent_handover;
 
 export const isDeflected = (s: Session) =>
   !("@agent_handover" in (s.variables || {}));
@@ -27,40 +29,61 @@ export const hasRecording = (s: Session) =>
 
 export interface OverviewKpis {
   totalCalls: number;
+  handledCalls: number;
+  disconnected: number;
+  contained: number;
+  escalated: number;
   containmentRate: number;
   escalationRate: number;
+  disconnectedRate: number;
   recordingCoverage: number;
   deflectionRate: number;
   avgTurns: number;
 }
 
 export function computeKpis(sessions: Session[]): OverviewKpis {
-  const total = sessions.length;
-  if (!total) {
+  const totalCalls = sessions.filter((s) => s.id || s.dlr_id).length;
+
+  if (totalCalls === 0) {
     return {
       totalCalls: 0,
+      handledCalls: 0,
+      disconnected: 0,
+      contained: 0,
+      escalated: 0,
       containmentRate: 0,
       escalationRate: 0,
+      disconnectedRate: 0,
       recordingCoverage: 0,
       deflectionRate: 0,
       avgTurns: 0,
     };
   }
+
+  const disconnected = sessions.filter(isDisconnected).length;
+  const handledCalls = totalCalls - disconnected;
   const contained = sessions.filter(isContained).length;
   const escalated = sessions.filter(isEscalated).length;
-  const recorded = sessions.filter(hasRecording).length;
-  const deflected = sessions.filter(isDeflected).length;
+  const recordingCalls = sessions.filter((s) => s.recording_url).length;
+  const deflectedCalls = sessions.filter(isDeflected).length;
+
   const turnsTotal = sessions.reduce(
     (acc, s) => acc + (s.transcript?.messages?.length || 0),
     0,
   );
+
   return {
-    totalCalls: total,
-    containmentRate: (contained / total) * 100,
-    escalationRate: (escalated / total) * 100,
-    recordingCoverage: (recorded / total) * 100,
-    deflectionRate: (deflected / total) * 100,
-    avgTurns: turnsTotal / total,
+    totalCalls,
+    handledCalls,
+    disconnected,
+    contained,
+    escalated,
+    containmentRate: handledCalls > 0 ? (contained / handledCalls) * 100 : 0,
+    escalationRate: handledCalls > 0 ? (escalated / handledCalls) * 100 : 0,
+    disconnectedRate: (disconnected / totalCalls) * 100,
+    recordingCoverage: (recordingCalls / totalCalls) * 100,
+    deflectionRate: (deflectedCalls / totalCalls) * 100,
+    avgTurns: turnsTotal / totalCalls,
   };
 }
 
@@ -108,7 +131,7 @@ export function callsByDayOfWeek(sessions: Session[]) {
 export function callsByAirport(sessions: Session[]) {
   const map: Record<string, { calls: number; durationSum: number }> = {};
   sessions.forEach((s) => {
-    const airport = s.variables?.["@airport_selected"]?.trim() || "Not Captured";
+    const airport = s.airport || "Not Captured";
     if (!map[airport]) map[airport] = { calls: 0, durationSum: 0 };
     map[airport].calls++;
     map[airport].durationSum += s.call_duration || 0;
@@ -127,8 +150,7 @@ export function callsByAirport(sessions: Session[]) {
 export function callsByLanguage(sessions: Session[]) {
   const map: Record<string, number> = {};
   sessions.forEach((s) => {
-    const raw = s.variables?.["@bot_language"]?.toLowerCase().trim() || "unknown";
-    const label = raw.charAt(0).toUpperCase() + raw.slice(1);
+    const label = s.language || "Not Selected";
     map[label] = (map[label] || 0) + 1;
   });
   const total = sessions.length || 1;
@@ -142,11 +164,12 @@ export function callsByLanguage(sessions: Session[]) {
 }
 
 export interface DailyPoint {
-  date: string; // YYYY-MM-DD
-  label: string; // e.g. "14 Apr"
+  date: string;
+  label: string;
   total: number;
   contained: number;
   escalated: number;
+  disconnected: number;
   deflected: number;
   recorded: number;
   intentNotRecognized: number;
@@ -167,6 +190,7 @@ export function dailySeries(
         total: 0,
         contained: 0,
         escalated: 0,
+        disconnected: 0,
         deflected: 0,
         recorded: 0,
         intentNotRecognized: 0,
@@ -191,6 +215,7 @@ export function dailySeries(
     p.total++;
     if (isContained(s)) p.contained++;
     if (isEscalated(s)) p.escalated++;
+    if (isDisconnected(s)) p.disconnected++;
     if (isDeflected(s)) p.deflected++;
     if (hasRecording(s)) p.recorded++;
     if (isIntentNotRecognized(s)) p.intentNotRecognized++;
@@ -248,14 +273,18 @@ export function escalationReasonOverTime(sessions: Session[], range?: { from: Da
 
 export function dailyRates(sessions: Session[], range?: { from: Date; to: Date }) {
   const daily = dailySeries(sessions, range);
-  return daily.map((d) => ({
-    label: d.label,
-    containment: d.total ? (d.contained / d.total) * 100 : 0,
-    escalation: d.total ? (d.escalated / d.total) * 100 : 0,
-    deflection: d.total ? (d.deflected / d.total) * 100 : 0,
-    recordingCoverage: d.total ? (d.recorded / d.total) * 100 : 0,
-    total: d.total,
-    recorded: d.recorded,
-    missing: d.total - d.recorded,
-  }));
+  return daily.map((d) => {
+    const handled = d.total - d.disconnected;
+    return {
+      label: d.label,
+      containment: handled > 0 ? (d.contained / handled) * 100 : 0,
+      escalation: handled > 0 ? (d.escalated / handled) * 100 : 0,
+      disconnected: d.total > 0 ? (d.disconnected / d.total) * 100 : 0,
+      deflection: d.total ? (d.deflected / d.total) * 100 : 0,
+      recordingCoverage: d.total ? (d.recorded / d.total) * 100 : 0,
+      total: d.total,
+      recorded: d.recorded,
+      missing: d.total - d.recorded,
+    };
+  });
 }

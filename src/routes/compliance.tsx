@@ -24,7 +24,7 @@ import { computeKpis, dailyRates, hasRecording } from "@/lib/metrics";
 export const Route = createFileRoute("/compliance")({
   head: () => ({
     meta: [
-      { title: "Compliance & Risk — Avio" },
+      { title: "Compliance & Risk — Adani Airports" },
       {
         name: "description",
         content:
@@ -49,7 +49,7 @@ function CompliancePage() {
   const gaps = useMemo(
     () =>
       rates
-        .filter((r) => r.total > 0 && r.recordingCoverage < 95)
+        .filter((r) => r.total > 0 && r.recordingCoverage < 99)
         .map((r) => ({
           date: r.label,
           total: r.total,
@@ -85,7 +85,7 @@ function CompliancePage() {
         />
         <KpiCard
           icon={AlertTriangle}
-          label="Days With Gaps (<95%)"
+          label="Days With Gaps (<99%)"
           value={gaps.length.toString()}
           hint="Coverage below compliance threshold"
           tone="danger"
@@ -94,7 +94,7 @@ function CompliancePage() {
 
       <ChartCard
         title="Daily Recording Coverage"
-        subtitle="Target ≥ 95% — bars below threshold flagged in red"
+        subtitle="Target ≥ 99% — bars below threshold flagged in red"
       >
         {!hasData ? (
           <EmptyState />
@@ -114,11 +114,11 @@ function CompliancePage() {
                 />
                 <Tooltip content={<BrandTooltip />} />
                 <ReferenceLine
-                  y={95}
+                  y={99}
                   stroke="var(--adani-warning)"
                   strokeDasharray="4 4"
                   label={{
-                    value: "95% target",
+                    value: "99% target",
                     fill: "var(--adani-warning)",
                     fontSize: 10,
                     position: "right",
@@ -129,7 +129,7 @@ function CompliancePage() {
                     <Cell
                       key={i}
                       fill={
-                        r.recordingCoverage < 95
+                        r.recordingCoverage < 99
                           ? "var(--adani-danger)"
                           : "var(--adani-gold)"
                       }
@@ -144,7 +144,7 @@ function CompliancePage() {
 
       <ChartCard
         title="Recording Gap Alerts"
-        subtitle="Days where coverage fell below 95%"
+        subtitle="Days where coverage fell below 99%"
         action={
           gaps.length > 0 && (
             <div className="inline-flex items-center gap-1 rounded-full bg-adani-danger/10 px-2.5 py-0.5 text-xs font-medium text-adani-danger">
@@ -159,7 +159,7 @@ function CompliancePage() {
             <ShieldCheck className="h-5 w-5 text-adani-success" />
             <div>
               <div className="text-sm font-semibold text-adani-success">
-                All days meet the 95% recording threshold
+                All days meet the 99% recording threshold
               </div>
               <div className="text-xs text-muted-foreground">
                 No compliance gaps in the selected date range.

@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Sparkles, PhoneOff, PhoneForwarded, Timer, Phone } from "lucide-react";
+import { Sparkles, PhoneOff, PhoneForwarded, Timer, Phone, PhoneMissed } from "lucide-react";
 import { useDashboard } from "@/context/DashboardContext";
 import { KpiCard } from "@/components/common/KpiCard";
 import { ChartCard } from "@/components/common/ChartCard";
@@ -20,14 +20,15 @@ import {
   avgDurationBy,
   computeKpis,
   dailyRates,
-  isDeflected,
+  isContained,
+  isDisconnected,
   isEscalated,
 } from "@/lib/metrics";
 
 export const Route = createFileRoute("/operational")({
   head: () => ({
     meta: [
-      { title: "Operational Efficiency — Avio" },
+      { title: "Operational Efficiency — Adani Airports" },
       {
         name: "description",
         content:
@@ -44,20 +45,20 @@ function OperationalPage() {
   const kpis = useMemo(() => computeKpis(filteredSessions), [filteredSessions]);
   const rates = useMemo(() => dailyRates(filteredSessions, range), [filteredSessions, range]);
 
-  const deflected = useMemo(
-    () => filteredSessions.filter(isDeflected).length,
-    [filteredSessions],
-  );
-  const escalated = useMemo(
-    () => filteredSessions.filter(isEscalated).length,
+  const avgTotalDur = useMemo(
+    () => avgDurationBy(filteredSessions, () => true),
     [filteredSessions],
   );
   const avgDeflectedDur = useMemo(
-    () => avgDurationBy(filteredSessions, isDeflected),
+    () => avgDurationBy(filteredSessions, isContained),
     [filteredSessions],
   );
   const avgEscalatedDur = useMemo(
     () => avgDurationBy(filteredSessions, isEscalated),
+    [filteredSessions],
+  );
+  const avgDisconnectedDur = useMemo(
+    () => avgDurationBy(filteredSessions, isDisconnected),
     [filteredSessions],
   );
 
@@ -71,8 +72,8 @@ function OperationalPage() {
           <KpiCard
             icon={Sparkles}
             label="Call Deflection Rate"
-            value={`${kpis.deflectionRate.toFixed(1)}%`}
-            hint={`${deflected.toLocaleString()} calls fully deflected from human agents`}
+            value={`${kpis.containmentRate.toFixed(1)}%`}
+            hint={`${kpis.contained.toLocaleString()} calls bot-resolved`}
             tone="blue"
             size="lg"
           />
@@ -80,14 +81,14 @@ function OperationalPage() {
         <KpiCard
           icon={PhoneOff}
           label="Deflected Calls"
-          value={deflected.toLocaleString()}
-          hint="No agent_handover variable in session"
+          value={kpis.contained.toLocaleString()}
+          hint="Airport selected, no agent handover"
           tone="success"
         />
         <KpiCard
           icon={PhoneForwarded}
-          label="Escalated Calls"
-          value={escalated.toLocaleString()}
+          label="Agent Handover Calls"
+          value={kpis.escalated.toLocaleString()}
           hint="Transferred to live agent"
           tone="danger"
         />
@@ -106,7 +107,7 @@ function OperationalPage() {
                 <Tooltip content={<BrandTooltip />} />
                 <Line
                   type="monotone"
-                  dataKey="deflection"
+                  dataKey="containment"
                   name="Deflection %"
                   stroke="var(--adani-blue)"
                   strokeWidth={2.5}
@@ -129,20 +130,47 @@ function OperationalPage() {
         <KpiCard
           icon={Sparkles}
           label="Deflected Calls"
-          value={deflected.toLocaleString()}
+          value={kpis.contained.toLocaleString()}
+          tone="success"
+        />
+        <KpiCard
+          icon={PhoneForwarded}
+          label="Agent Handover Calls"
+          value={kpis.escalated.toLocaleString()}
+          tone="danger"
+        />
+        <KpiCard
+          icon={PhoneMissed}
+          label="Disconnected Calls"
+          value={kpis.disconnected.toLocaleString()}
+          tone="gold"
+        />
+      </section>
+
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          icon={Timer}
+          label="Avg Duration (Total)"
+          value={`${avgTotalDur.toFixed(1)}s`}
+          tone="blue"
+        />
+        <KpiCard
+          icon={Timer}
+          label="Avg Duration (Deflected)"
+          value={`${avgDeflectedDur.toFixed(1)}s`}
           tone="success"
         />
         <KpiCard
           icon={Timer}
-          label="Avg Duration (deflected)"
-          value={`${avgDeflectedDur.toFixed(1)}s`}
-          tone="gold"
+          label="Avg Duration (Agent Handover)"
+          value={`${avgEscalatedDur.toFixed(1)}s`}
+          tone="danger"
         />
         <KpiCard
           icon={Timer}
-          label="Avg Duration (escalated)"
-          value={`${avgEscalatedDur.toFixed(1)}s`}
-          tone="danger"
+          label="Avg Duration (Disconnected)"
+          value={`${avgDisconnectedDur.toFixed(1)}s`}
+          tone="gold"
         />
       </section>
     </div>

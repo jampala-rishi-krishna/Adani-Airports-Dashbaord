@@ -30,7 +30,7 @@ import {
 export const Route = createFileRoute("/traffic")({
   head: () => ({
     meta: [
-      { title: "Traffic & Channel Analytics — Avio" },
+      { title: "Traffic & Channel Analytics — Adani Airports" },
       {
         name: "description",
         content:
@@ -40,6 +40,33 @@ export const Route = createFileRoute("/traffic")({
   }),
   component: TrafficPage,
 });
+
+function hourLabel(h: number): string {
+  if (h === 0) return "12 AM";
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return "12 PM";
+  return `${h - 12} PM`;
+}
+
+function HourTooltip({ active, payload }: { active?: boolean; payload?: { value: number; payload: { hour: number } }[] }) {
+  if (!active || !payload?.length) return null;
+  const hour = payload[0].payload.hour;
+  const rangeLabel = `${hourLabel(hour)} – ${hourLabel((hour + 1) % 24)}`;
+  return (
+    <div className="rounded-md border-t-2 border-adani-blue bg-card px-3 py-2 shadow-card-hover">
+      <div className="mb-1 text-xs font-medium text-adani-gray-dark border-b border-border pb-1">
+        {rangeLabel}
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="h-2 w-2 rounded-full bg-adani-blue-mid" />
+        <span className="text-muted-foreground">Calls:</span>
+        <span className="font-mono font-medium text-adani-gray-dark">
+          {payload[0].value.toLocaleString()}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 const LANG_COLORS = [
   "var(--adani-blue)",
@@ -80,7 +107,7 @@ function TrafficPage() {
                   <CartesianGrid stroke="var(--adani-gray-light)" vertical={false} />
                   <XAxis dataKey="label" stroke="var(--adani-gray-mid)" fontSize={10} interval={2} tickLine={false} axisLine={false} />
                   <YAxis stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip content={<BrandTooltip />} />
+                  <Tooltip content={<HourTooltip />} />
                   <Bar dataKey="calls" name="Calls" radius={[4, 4, 0, 0]}>
                     {byHour.map((b, i) => (
                       <Cell

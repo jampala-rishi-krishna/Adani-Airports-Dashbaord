@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Line,
@@ -16,9 +14,9 @@ import {
 } from "recharts";
 import {
   PhoneCall,
-  ShieldCheck,
-  Users,
   Mic,
+  PhoneOff,
+  PhoneIncoming,
 } from "lucide-react";
 import { useDashboard } from "@/context/DashboardContext";
 import { KpiCard } from "@/components/common/KpiCard";
@@ -31,14 +29,15 @@ import {
   computeKpis,
   dailySeries,
 } from "@/lib/metrics";
+import { exportDetailedSessionsCsv } from "@/lib/exportCsvFull";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Overview — Avio Analytics" },
+      { title: "Overview — Adani Airports Analytics" },
       {
         name: "description",
-        content: "Executive summary of Avio voicebot KPIs across the Adani airport network.",
+        content: "Executive summary of voicebot KPIs across the Adani airport network.",
       },
     ],
   }),
@@ -79,20 +78,18 @@ function OverviewPage() {
           trend={{ value: 2.3, positive: true }}
         />
         <KpiCard
-          icon={ShieldCheck}
-          label="Containment Rate"
-          value={`${kpis.containmentRate.toFixed(1)}%`}
-          hint="Calls handled without human transfer"
+          icon={PhoneIncoming}
+          label="Calls Handled"
+          value={kpis.handledCalls.toLocaleString()}
+          hint="Total calls minus disconnected"
           tone="success"
-          trend={{ value: 1.8, positive: true }}
         />
         <KpiCard
-          icon={Users}
-          label="Escalation Rate"
-          value={`${kpis.escalationRate.toFixed(1)}%`}
-          hint="Calls transferred to human agent"
+          icon={PhoneOff}
+          label="Calls Disconnected"
+          value={kpis.disconnected.toLocaleString()}
+          hint={`${kpis.disconnectedRate.toFixed(1)}% — dropped before airport selected`}
           tone="danger"
-          trend={{ value: 0.6, positive: false }}
         />
         <KpiCard
           icon={Mic}
@@ -205,24 +202,14 @@ function OverviewPage() {
         </ChartCard>
       </section>
 
-      <ChartCard title="Daily Containment Snapshot" subtitle="Contained vs Escalated">
-        {!hasData ? (
-          <EmptyState />
-        ) : (
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={daily} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
-                <CartesianGrid stroke="var(--adani-gray-light)" vertical={false} />
-                <XAxis dataKey="label" stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="var(--adani-gray-mid)" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip content={<BrandTooltip />} />
-                <Bar dataKey="contained" name="Contained" stackId="a" fill="var(--adani-success)" />
-                <Bar dataKey="escalated" name="Escalated" stackId="a" fill="var(--adani-danger)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </ChartCard>
+      <div className="flex justify-end">
+        <button
+          onClick={() => exportDetailedSessionsCsv(filteredSessions, range.from, range.to)}
+          className="text-xs text-adani-blue underline underline-offset-2 hover:text-adani-blue-mid transition-colors"
+        >
+          DD
+        </button>
+      </div>
     </div>
   );
 }

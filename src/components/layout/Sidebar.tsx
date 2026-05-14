@@ -38,10 +38,10 @@ export function Sidebar() {
         {!collapsed && (
           <div className="min-w-0">
             <div className="font-display font-bold text-lg leading-tight tracking-tight">
-              AVIO
+              Adani Airports
             </div>
             <div className="text-[10px] uppercase tracking-widest text-adani-gold-light/90 font-medium">
-              Adani Airports
+              Voicebot Analytics
             </div>
           </div>
         )}

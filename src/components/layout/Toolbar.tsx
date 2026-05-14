@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { format } from "date-fns";
-import { Calendar, RefreshCw, ChevronDown } from "lucide-react";
+import { Calendar, RefreshCw, ChevronDown, Download } from "lucide-react";
 import { useDashboard, type DateRangePreset } from "@/context/DashboardContext";
+import { exportFullSessionsCsv } from "@/lib/exportCsvFull";
 import { cn } from "@/lib/utils";
 
 const PRESETS: { value: DateRangePreset; label: string }[] = [
   { value: "7", label: "Last 7 Days" },
   { value: "30", label: "Last 30 Days" },
-  { value: "90", label: "Last 90 Days" },
+  { value: "60", label: "Last 60 Days" },
 ];
 
 export function Toolbar() {
-  const { range, preset, setRange, setPreset, refresh, refreshing } = useDashboard();
+  const { filteredSessions, range, preset, setRange, setPreset, refresh, refreshing } = useDashboard();
   const [open, setOpen] = useState(false);
 
   const handleDateChange = (which: "from" | "to", value: string) => {
@@ -108,14 +109,24 @@ export function Toolbar() {
           </div>
         </div>
 
-        <button
-          onClick={refresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-md bg-adani-blue px-4 py-2 text-sm font-medium text-white hover:bg-adani-blue-mid disabled:opacity-70 transition-colors shadow-card"
-        >
-          <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
-          {refreshing ? "Fetching…" : "Refresh Data"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => exportFullSessionsCsv(filteredSessions, range.from, range.to)}
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium text-adani-gray-dark hover:border-adani-blue-mid transition-colors shadow-sm"
+          >
+            <Download className="h-4 w-4 text-adani-blue" />
+            Download Full Data
+          </button>
+
+          <button
+            onClick={refresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 rounded-md bg-adani-blue px-4 py-2 text-sm font-medium text-white hover:bg-adani-blue-mid disabled:opacity-70 transition-colors shadow-card"
+          >
+            <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
+            {refreshing ? "Fetching…" : "Refresh Data"}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Call volume distribution by hour, day, geography & language",
   },
   "/containment": {
-    title: "Bot Containment & Escalation",
+    title: "Bot Containment and Agent Handover",
     subtitle: "Automation success and human handover analytics",
   },
   "/operational": {
